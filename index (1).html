@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fazil's Data Manager Demo</title>
+<meta name="claude:search" content="A working demo of a school outreach manager with a Liquid Glass look. Sign in, watch four AI agents clean, filter and draft emails for schools, then approve or reject each draft. Runs entirely in the browser with sample data; no email is really sent. Similar to a CRM or mail-merge dashboard.">
+<style>
+:root{
+  --bg1:#0b1020;--bg2:#141a33;
+  --glass:rgba(255,255,255,.08);--glass-strong:rgba(255,255,255,.14);
+  --stroke:rgba(255,255,255,.22);--stroke-soft:rgba(255,255,255,.12);
+  --text:#f2f5ff;--muted:#a6b0d0;--link:#8dbbff;
+  --accent:#6ea8ff;--accent2:#b58cff;
+  --ok:#4ade80;--warn:#fbbf24;--err:#fb7185;
+  --field:rgba(255,255,255,.07);--shadow:0 18px 50px rgba(0,0,0,.35);--blob:.55;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg1:#e9eefc;--bg2:#f6f1ff;--glass:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.82);
+    --stroke:rgba(255,255,255,.95);--stroke-soft:rgba(20,30,70,.12);--text:#121a38;--muted:#55608a;--link:#2f5fd0;
+    --ok:#15803d;--warn:#b45309;--err:#c81e45;--field:rgba(255,255,255,.75);--shadow:0 18px 50px rgba(60,80,160,.18);--blob:.4;
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg1:#e9eefc;--bg2:#f6f1ff;--glass:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.82);
+  --stroke:rgba(255,255,255,.95);--stroke-soft:rgba(20,30,70,.12);--text:#121a38;--muted:#55608a;--link:#2f5fd0;
+  --ok:#15803d;--warn:#b45309;--err:#c81e45;--field:rgba(255,255,255,.75);--shadow:0 18px 50px rgba(60,80,160,.18);--blob:.4;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:var(--font);font-size:15px;line-height:1.45;color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));-webkit-font-smoothing:antialiased}
+.hidden{display:none!important}
+.muted{color:var(--muted);font-size:.92rem}
+.error{color:var(--err);min-height:1.2em;margin:0;font-size:.9rem}
+h1,h2,h3{margin:0;letter-spacing:-.02em}
+button{font-family:inherit}
+
+.bg{position:fixed;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:var(--blob);will-change:transform;animation:float 22s ease-in-out infinite alternate}
+.b1{width:46vmax;height:46vmax;left:-12vmax;top:-10vmax;background:radial-gradient(circle,#4f8cff,transparent 65%)}
+.b2{width:40vmax;height:40vmax;right:-10vmax;top:10vmax;background:radial-gradient(circle,#a35bff,transparent 65%);animation-duration:28s}
+.b3{width:36vmax;height:36vmax;left:25vw;bottom:-16vmax;background:radial-gradient(circle,#22d3c5,transparent 65%);animation-duration:25s}
+@keyframes float{to{transform:translate3d(6vmax,5vmax,0) scale(1.12)}}
+#login-view,#app-view{position:relative;z-index:1}
+
+.glass{background:linear-gradient(135deg,var(--glass-strong),var(--glass));backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--stroke-soft);border-radius:22px;box-shadow:var(--shadow),inset 0 1px 0 var(--stroke);position:relative}
+.center{min-height:92vh;display:grid;place-items:center;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.login-card{width:min(420px,100%);padding:30px;display:grid;gap:16px;animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.98)}}
+.brand{text-align:center;display:grid;gap:6px;justify-items:center}
+.logo{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 28px rgba(110,168,255,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+.logo span{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.95);box-shadow:0 0 14px rgba(255,255,255,.7)}
+.logo.sm{width:34px;height:34px;border-radius:11px}.logo.sm span{width:13px;height:13px;border-width:2px}
+.hint{margin:0;padding:10px 12px;border-radius:14px;border:1px dashed var(--stroke-soft);font-size:.85rem;color:var(--muted);text-align:center}
+.hint b{color:var(--text)}
+
+.field{display:grid;gap:6px;font-size:.85rem;color:var(--muted)}
+input,textarea,select{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--stroke-soft);border-radius:12px;padding:11px 13px;width:100%;min-height:44px;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px rgba(110,168,255,.35);outline:none}
+select option{color:#111}
+.pw{position:relative}.pw input{padding-right:70px}.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%)}
+.check{display:flex;align-items:center;gap:10px;font-size:.92rem;color:var(--text);min-height:44px;cursor:pointer}.check input{width:18px;height:18px;min-height:0;padding:0;accent-color:#6ea8ff}
+.row{display:flex;align-items:center}.gap{gap:12px}.between{justify-content:space-between}.wrap{flex-wrap:wrap;gap:12px}.center-x{justify-content:center;margin-top:16px}.end{justify-content:flex-end}
+
+.btn{font:inherit;font-weight:600;border:1px solid var(--stroke-soft);color:var(--text);background:var(--glass);border-radius:14px;padding:10px 18px;min-height:44px;cursor:pointer;transition:transform .15s,box-shadow .2s,background .2s;display:inline-flex;align-items:center;justify-content:center}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.22);background:var(--glass-strong)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;box-shadow:0 8px 24px rgba(110,168,255,.4)}
+.btn.danger{color:var(--err)}.btn.ghost{background:transparent}.btn.wide{width:100%}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.ghost.sm{font:inherit;font-size:.8rem;font-weight:600;background:none;border:0;color:var(--link);cursor:pointer;padding:6px 10px;min-height:40px}
+.link{background:none;border:0;color:var(--link);cursor:pointer;font:inherit;font-size:.9rem;font-weight:600;padding:0 2px;min-height:44px}
+
+.topwrap{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;padding-top:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.topbar{margin:0 auto;width:min(1240px,100%);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.title{font-size:1.02rem;white-space:nowrap}
+.badge{font-size:.65rem;letter-spacing:.08em;padding:4px 9px;border-radius:99px;border:1px solid var(--stroke);background:var(--glass-strong)}
+.badge.demo{border-color:var(--warn);color:var(--warn)}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--glass);border:1px solid var(--stroke-soft)}
+.tabs button{font:inherit;font-size:.9rem;color:var(--muted);background:none;border:0;padding:8px 14px;min-height:40px;border-radius:12px;cursor:pointer;transition:background .2s,color .2s}
+.tabs button.active{color:var(--text);background:var(--glass-strong);box-shadow:inset 0 1px 0 var(--stroke)}
+.pill{font-style:normal;font-size:.7rem;background:var(--err);color:#fff;border-radius:99px;padding:1px 7px;margin-left:4px}
+.icon-btn{position:relative;width:44px;height:44px;border-radius:13px;border:1px solid var(--stroke-soft);background:var(--glass);color:var(--text);cursor:pointer;display:grid;place-items:center}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn .pill{position:absolute;top:-5px;right:-5px;margin:0}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.4}}
+
+.notif{position:fixed;top:calc(env(safe-area-inset-top,0px) + 74px);right:max(14px,calc(50% - 620px));width:min(380px,calc(100% - 28px));max-height:70vh;overflow:auto;padding:16px;z-index:30;display:grid;gap:10px;animation:rise .3s both}
+.n-item{padding:10px 12px;border-radius:14px;border:1px solid var(--stroke-soft);background:var(--glass);font-size:.88rem}
+.n-item.unread{border-color:var(--accent)}.n-item.error b{color:var(--err)}.n-item small{color:var(--muted);display:block;margin-top:4px}
+
+.page{width:min(1240px,100%);margin:22px auto 100px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.view{animation:rise .45s both}
+.h{margin:26px 0 12px;font-size:1.15rem}.h.nm{margin-top:0}
+.demo-note{margin:0 0 16px;padding:10px 14px;border-radius:14px;border:1px solid var(--warn);font-size:.86rem;color:var(--text);background:var(--glass)}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}
+.stat{padding:14px 16px;transition:transform .2s;min-width:0}.stat:hover{transform:translateY(-3px)}
+.stat b{display:block;font-size:1.7rem;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat span{font-size:.78rem;color:var(--muted)}
+
+.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.agent{padding:18px;display:grid;gap:10px;min-width:0}
+.agent h3{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:1.05rem}
+.st{font-size:.72rem;font-weight:700;padding:4px 10px;border-radius:99px;border:1px solid var(--stroke-soft);display:inline-flex;align-items:center;gap:6px}
+.st i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.st.Working i{background:var(--accent);animation:pulse 1s infinite;box-shadow:0 0 10px var(--accent)}
+.st.Completed i{background:var(--ok)}.st.Paused i{background:var(--warn)}.st.Error i{background:var(--err)}
+.task{font-size:.88rem;min-height:2.6em}
+.bar{height:7px;border-radius:99px;background:var(--stroke-soft);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:inherit;transition:width .5s}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;color:var(--muted)}
+.ctrls{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.ctrls .btn{padding:6px 11px;font-size:.8rem;border-radius:12px}
+.mini-log{font-size:.75rem;color:var(--muted);display:grid;gap:3px;border-top:1px solid var(--stroke-soft);padding-top:8px}
+.mini-log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.feed{padding:8px 6px;max-height:340px;overflow:auto}
+.f-item{display:flex;flex-wrap:wrap;gap:2px 10px;padding:8px 12px;font-size:.86rem;border-radius:12px}
+.f-item:hover{background:var(--glass)}.f-item time{color:var(--muted);min-width:62px;font-variant-numeric:tabular-nums}
+.f-item b{min-width:92px}.f-item span{flex:1 1 220px;min-width:0}.f-item.error span{color:var(--err)}
+
+.stack{display:grid;gap:12px;margin-top:16px}
+.mail{padding:16px;display:grid;gap:8px;min-width:0}
+.mail header{display:flex;gap:10px;align-items:flex-start}.mail header input{width:18px;min-height:0;margin-top:4px;padding:0;flex:none;accent-color:#6ea8ff}
+.mail pre{margin:0;white-space:pre-wrap;font:inherit;font-size:.88rem;color:var(--muted);max-height:7.5em;overflow:hidden;transition:max-height .3s;overflow-wrap:anywhere}
+.mail.open pre{max-height:40em}
+.mail textarea{min-height:220px}
+.mail .acts{display:flex;flex-wrap:wrap;gap:4px 16px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+
+.search{width:auto;min-width:150px}
+.table-wrap{overflow-x:auto;margin-top:14px}
+table{width:100%;min-width:760px;border-collapse:collapse;font-size:.86rem}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--stroke-soft);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
+
+.pad{padding:22px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.span2{grid-column:span 2}
+.grid2 h3{margin-top:10px;font-size:1rem}
+
+.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);opacity:0;padding:12px 20px;border-radius:16px;background:var(--glass-strong);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--stroke);transition:.35s;pointer-events:none;z-index:60;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.dlg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(5,8,20,.55)}
+.dlg-card{width:min(440px,100%);padding:24px;display:grid;gap:14px;animation:rise .25s both}
+
+@media (max-width:760px){
+  .grid2{grid-template-columns:1fr}.span2{grid-column:auto}
+  .topwrap{position:static}
+  .tabs{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:12px;right:12px;z-index:25;justify-content:space-around;backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);background:var(--glass-strong);box-shadow:var(--shadow)}
+  .tabs button{padding:10px 8px;font-size:.8rem}
+  .live{display:none}
+  .notif{top:70px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+
+<!-- ============================ LOGIN ============================ -->
+<main id="login-view" class="center hidden">
+  <form id="login-form" class="glass login-card" autocomplete="on">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span></span></div>
+      <h1>Fazil's Data Manager</h1>
+      <p class="muted">Master Admin sign in</p>
+    </div>
+    <p class="hint">Demo mode. Sign-in is filled in for you: <b>fazil</b> / <b>demo1234</b></p>
+    <label class="field" for="l-user"><span>Email or username</span>
+      <input id="l-user" name="username" autocomplete="username" value="fazil" required></label>
+    <label class="field" for="l-pass"><span>Password</span>
+      <div class="pw">
+        <input id="l-pass" name="password" type="password" autocomplete="current-password" value="demo1234" required>
+        <button type="button" class="ghost sm" id="l-toggle" aria-label="Show password">Show</button>
+      </div></label>
+    <div class="row between wrap">
+      <label class="check" for="l-remember"><input type="checkbox" id="l-remember" checked> Remember me</label>
+      <button type="button" class="link" id="l-forgot">Forgot password?</button>
+    </div>
+    <p id="l-error" class="error" role="alert"></p>
+    <button class="btn primary wide" id="l-submit">Sign in</button>
+  </form>
+
+  <form id="reset-form" class="glass login-card hidden">
+    <div class="brand"><h2>Reset password</h2>
+      <p class="muted" id="r-hint">Enter your username or email to get a reset code.</p></div>
+    <div id="r-step1" class="stack" style="margin:0">
+      <label class="field" for="r-ident"><span>Username or email</span><input id="r-ident" value="fazil" required></label>
+      <button class="btn primary wide" id="r-send" type="button">Send reset code</button>
+    </div>
+    <div id="r-step2" class="stack hidden" style="margin:0">
+      <label class="field" for="r-code"><span>Reset code</span><input id="r-code" autocomplete="off"></label>
+      <label class="field" for="r-new"><span>New password (10+ characters)</span>
+        <input id="r-new" type="password" autocomplete="new-password"></label>
+      <button class="btn primary wide" id="r-save" type="button">Set new password</button>
+    </div>
+    <p id="r-msg" class="muted" role="status"></p>
+    <button type="button" class="link" id="r-back">Back to sign in</button>
+  </form>
+</main>
+
+<!-- ============================ APP ============================ -->
+<div id="app-view" class="hidden">
+  <div class="topwrap">
+    <header class="glass topbar">
+      <div class="row gap">
+        <div class="logo sm" aria-hidden="true"><span></span></div>
+        <strong class="title">Fazil's Data Manager</strong>
+        <span class="badge">MASTER ADMIN</span>
+        <span class="badge demo">DEMO</span>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="Sections">
+        <button type="button" data-view="dashboard" class="active">Dashboard</button>
+        <button type="button" data-view="approvals">Approvals <em id="nav-count" class="pill hidden">0</em></button>
+        <button type="button" data-view="schools">Schools</button>
+        <button type="button" data-view="settings">Settings</button>
+      </nav>
+      <div class="row gap">
+        <span id="live" class="live" title="Live updates"><i></i>Live</span>
+        <button type="button" class="icon-btn" id="bell" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <em id="bell-count" class="pill hidden">0</em></button>
+        <button type="button" class="icon-btn" id="theme" aria-label="Switch light or dark theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button type="button" class="btn ghost" id="logout">Logout</button>
+      </div>
+    </header>
+  </div>
+
+  <aside id="notif" class="glass notif hidden" aria-label="Notifications">
+    <div class="row between"><strong>Notifications</strong>
+      <button type="button" class="link" id="notif-read">Mark all read</button></div>
+    <div id="notif-list"></div>
+  </aside>
+
+  <main class="page">
+    <p class="demo-note">Demo mode: everything runs in this browser with sample schools. Approved emails are marked as sent but nothing is really emailed. The real version runs on your server and sends through Gmail.</p>
+
+    <section id="view-dashboard" class="view">
+      <div class="stats" id="stats"></div>
+      <h2 class="h">AI agents</h2>
+      <div class="agents" id="agents"></div>
+      <h2 class="h">Live activity</h2>
+      <div class="glass feed" id="feed" aria-live="polite"></div>
+    </section>
+
+    <section id="view-approvals" class="view hidden">
+      <div class="row between wrap">
+        <div>
+          <h2 class="h nm">Emails awaiting your approval</h2>
+          <p class="muted">Nothing is sent until you approve it. Daily send cap: <b id="cap-note">500</b>.</p>
+        </div>
+        <div class="row gap wrap">
+          <button type="button" class="btn ghost" id="sel-all">Select all on page</button>
+          <button type="button" class="btn danger" id="rej-sel">Reject selected</button>
+          <button type="button" class="btn primary" id="app-sel">Approve selected</button>
+        </div>
+      </div>
+      <div id="email-list" class="stack"></div>
+      <div class="row center-x"><button type="button" class="btn ghost hidden" id="more-emails">Load more</button></div>
+    </section>
+
+    <section id="view-schools" class="view hidden">
+      <div class="row between wrap">
+        <h2 class="h nm">Schools</h2>
+        <div class="row gap wrap">
+          <input id="s-q" class="search" placeholder="Search name, city, email" aria-label="Search schools">
+          <select id="s-stage" class="search" aria-label="Filter by stage">
+            <option value="">All stages</option><option>imported</option><option>collected</option>
+            <option>filtered</option><option>drafted</option><option>excluded</option><option>duplicate</option>
+          </select>
+          <label class="btn ghost" for="csv">Import CSV</label>
+          <input id="csv" type="file" accept=".csv" class="hidden">
+        </div>
+      </div>
+      <p class="muted">CSV columns: name, board, category, levels, principal, head, address, city, district, state, pin, website, phone, email, principal_contact, affiliation_no, udise, source. The schools shown start as sample data.</p>
+      <div class="glass table-wrap"><table id="s-table"><thead><tr>
+        <th>School</th><th>Board</th><th>City</th><th>Email</th><th>Phone</th><th>Stage</th></tr></thead>
+        <tbody></tbody></table></div>
+    </section>
+
+    <section id="view-settings" class="view hidden">
+      <h2 class="h nm">Settings</h2>
+      <form id="settings-form" class="glass pad grid2">
+        <h3 class="span2">Target area</h3>
+        <label class="field" for="f-cities"><span>Cities (comma separated)</span><input id="f-cities" name="target_cities"></label>
+        <label class="field" for="f-districts"><span>Districts (comma separated)</span><input id="f-districts" name="target_districts"></label>
+        <label class="field" for="f-boards"><span>Boards (empty = all)</span><input id="f-boards" name="target_boards" placeholder="CBSE, ICSE, MP Board"></label>
+        <label class="check" for="f-all"><input id="f-all" type="checkbox" name="target_all_locations"> Target all locations</label>
+        <label class="check" for="f-req"><input id="f-req" type="checkbox" name="require_email"> Only schools with an official email</label>
+
+        <h3 class="span2">Your outreach</h3>
+        <label class="field" for="f-sname"><span>Your name</span><input id="f-sname" name="sender_name"></label>
+        <label class="field" for="f-sorg"><span>Organisation</span><input id="f-sorg" name="sender_org"></label>
+        <label class="field span2" for="f-saddr"><span>Postal address (shown in email footer)</span><input id="f-saddr" name="sender_address"></label>
+        <label class="field span2" for="f-otitle"><span>Offer title (email subject)</span><input id="f-otitle" name="offer_title"></label>
+        <label class="field span2" for="f-otext"><span>What you offer (1-3 sentences, used to write each email)</span>
+          <textarea id="f-otext" name="offer_text" rows="4"></textarea></label>
+
+        <h3 class="span2">Sending limits</h3>
+        <label class="field" for="f-cap"><span>Daily send cap</span><input id="f-cap" name="daily_send_cap" inputmode="numeric"></label>
+        <label class="field" for="f-delay"><span>Seconds between emails</span><input id="f-delay" name="send_delay_seconds" inputmode="numeric"></label>
+        <p class="muted span2">In this demo the Provider sends one approved email every few seconds so you can watch it work. The real version uses your delay setting and your Gmail account.</p>
+        <div class="span2 row gap wrap"><button type="submit" class="btn primary" id="save-settings">Save settings</button>
+          <button type="button" class="btn ghost" id="reset-demo">Reset demo data</button>
+          <span id="settings-msg" class="muted" role="status"></span></div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<div id="dlg" class="dlg hidden" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+  <div class="glass dlg-card">
+    <h3 id="dlg-t"></h3>
+    <p id="dlg-p" class="muted"></p>
+    <div class="row gap end"><button type="button" class="btn ghost" id="dlg-no">Cancel</button>
+      <button type="button" class="btn primary" id="dlg-yes">OK</button></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+}
+
+/* =====================================================================
+   DEMO SERVER: the same API the real backend has, kept in the browser.
+   ===================================================================== */
+const KEY = "fdm-demo-v2";
+const SESSION_KEY = "fdm-demo-session";
+const FIELDS = ["name","board","category","levels","principal","head","address","city","district","state","pin","website","phone","email","principal_contact","affiliation_no","udise","source"];
+
+function seed() {
+  const mk = (name, board, city, district, pin, email, phone, principal) => ({
+    name, board, category: "Private", levels: "Primary to Senior Secondary", principal: principal || "", head: "", address: "",
+    city, district, state: "Madhya Pradesh", pin, website: "", phone: phone || "", email: email || "",
+    principal_contact: "", affiliation_no: "", udise: "", source: "Sample data"
+  });
+  const rows = [
+    mk("Greenfield Public School", "CBSE", "Indore", "Indore", "452001", "principal@greenfield.example", "0731 400 1101", "Mrs Rao"),
+    mk("Little Oaks Academy", "ICSE", "Indore", "Indore", "452002", "office@littleoaks.example", "0731 400 2202"),
+    mk("Narmada Valley School", "MP Board", "Indore", "Indore", "452003", "head@narmadavalley.example", "0731 400 3303", "Mr Singh"),
+    mk("Lakeside Convent School", "CBSE", "Dewas", "Dewas", "455001", "admin@lakeside.example", "07272 40 4404"),
+    mk("Sunrise Higher Secondary School", "MP Board", "Indore", "Indore", "452004", "", "0731 400 5505"),
+    mk("Bright Path International", "Cambridge", "Indore", "Indore", "452005", "info@brightpath.example", "0731 400 6606"),
+    mk("Hillview Vidyalaya", "CBSE", "Ujjain", "Ujjain", "456001", "contact@hillview.example", "0734 400 7707", "Dr Verma"),
+    mk("Greenfield Public School", "CBSE", "Indore", "Indore", "452001", "principal@greenfield.example", "0731 400 1101"),
+    mk("Maple Leaf School", "ICSE", "Bhopal", "Bhopal", "462001", "office@mapleleaf.example", "0755 400 9909"),
+    mk("Riverside Public School", "CBSE", "Indore", "Indore", "452006", "office@riverside.example", "0731 400 1010"),
+    mk("Orchid Valley School", "CBSE", "Indore", "Indore", "452007", "hello@orchidvalley.example", "0731 400 1111", "Ms Kapoor"),
+    mk("Saraswati Shishu Mandir", "MP Board", "Mhow", "Indore", "453441", "shishu@saraswati.example", "07324 40 1212"),
+    mk("Heritage Day School", "CISCE", "Indore", "Indore", "452008", "info@heritageday.example", "0731 400 1313"),
+    mk("St Anselm Convent School", "ICSE", "Indore", "Indore", "452009", "admin@stanselm.example", "0731 400 1414", "Sr Mary"),
+    mk("Pioneer International School", "IB", "Indore", "Indore", "452010", "admissions@pioneer.example", "0731 400 1515"),
+    mk("Ujjain Model School", "MP Board", "Ujjain", "Ujjain", "456010", "model@ujjainschool.example", "0734 400 1616"),
+    mk("Delta Public School", "CBSE", "Indore", "Indore", "452011", "delta@school.example", ""),
+    mk("Lotus Grove School", "CBSE", "Pithampur", "Dhar", "454775", "office@lotusgrove.example", "07292 40 1818")
+  ];
+  const S = {
+    user: { username: "fazil", email: "fazil@example.com", password: "demo1234" },
+    schools: rows.map((r, i) => ({ ...r, id: i + 1, stage: "imported", verified: false })),
+    emails: [], activity: [], notifs: [], suppression: [], tasksDone: 0,
+    nid: { school: rows.length + 1, email: 1, act: 1, notif: 1 },
+    processed: { pre_planner: 0, planner: 0, executor: 0, provider: 0 },
+    settings: {
+      target_cities: "Indore, Dewas, Ujjain", target_districts: "Indore, Dewas, Ujjain", target_boards: "",
+      target_all_locations: "false", require_email: "true",
+      sender_name: "Fazil", sender_org: "[YOUR ORGANISATION]", sender_address: "[POSTAL ADDRESS]",
+      offer_title: "Learning tools for primary classes", offer_text: "[WHAT YOU OFFER, ONE TO THREE SENTENCES.]",
+      daily_send_cap: "500", send_delay_seconds: "30", use_claude_drafting: "true"
+    }
+  };
+  return S;
+}
+function loadState() { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+let S = loadState() || seed();
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } }, 300); }
+
+let memorySession = false;
+function hasSession() { try { if (localStorage.getItem(SESSION_KEY) === "1") return true; } catch (e) { /* ignore */ } return memorySession; }
+function setSession(on, remember) {
+  memorySession = on;
+  try { if (on && remember) localStorage.setItem(SESSION_KEY, "1"); else localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+}
+
+const nowIso = () => new Date().toISOString();
+function logAct(agent, message, level = "info") {
+  S.activity.unshift({ id: S.nid.act++, agent, message, level, at: nowIso() });
+  if (S.activity.length > 200) S.activity.length = 200;
+  save();
+}
+function notify(title, body = "", level = "info") {
+  S.notifs.unshift({ id: S.nid.notif++, title, body, level, read: false, at: nowIso() });
+  if (S.notifs.length > 60) S.notifs.length = 60;
+  save();
+}
+if (!S.notifs.length) notify("Welcome to the demo", "Four sample agents are about to clean, filter and draft emails for 18 sample schools.");
+
+/* ---------- agents ---------- */
+const A = {};
+[["pre_planner", "Pre-Planner"], ["planner", "Planner"], ["executor", "Executor"], ["provider", "Provider"]].forEach(([key, name]) => {
+  A[key] = { key, name, status: "Idle", task: "Waiting for work", idle: "Waiting for work", progress: 0, processed: S.processed[key] || 0, last: null, enabled: true, paused: false, notBefore: 0 };
+});
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const csvList = (s) => new Set(String(s || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
+
+function footer(s) {
+  const L = ["--", s.sender_name.trim()];
+  if (s.sender_org.trim()) L.push(s.sender_org.trim());
+  if (s.sender_address.trim()) L.push(s.sender_address.trim());
+  L.push("", 'If you would rather not receive emails from us, just reply with "unsubscribe" and we will remove you immediately.');
+  return L.join("\n");
+}
+function draftEmail(sc, s) {
+  const who = (sc.principal || sc.head || "").trim();
+  const org = s.sender_org.trim() ? " from " + s.sender_org.trim() : "";
+  const subject = `${(s.offer_title || "A quick note for your school").trim()} - ${sc.name}`;
+  const body = `${who ? "Dear " + who + "," : "Dear Principal,"}\n\nMy name is ${s.sender_name.trim()}${org}. ${s.offer_text.trim()}\n\nIf this is relevant to ${sc.name}, I would be glad to share more details. Just reply to this email.\n\nThank you for your time.\n\nRegards,\n${s.sender_name.trim()}\n\n` + footer(s);
+  return [subject, body];
+}
+
+const STEP = {
+  pre_planner(a) {
+    const batch = S.schools.filter((s) => s.stage === "imported").slice(0, 25);
+    if (!batch.length) return null;
+    let dupes = 0;
+    batch.forEach((s, i) => {
+      s.name = s.name.split(/\s+/).join(" ");
+      s.email = (s.email || "").trim().toLowerCase();
+      if (s.email && !EMAIL_RE.test(s.email)) s.email = "";
+      s.phone = (s.phone || "").replace(/[^\d+,/\- ]/g, "").trim();
+      const clash = S.schools.some((o) => o.id < s.id && o.stage !== "duplicate" && o.name.toLowerCase() === s.name.toLowerCase() && (o.pin || "") === (s.pin || ""));
+      if (clash) { s.stage = "duplicate"; dupes++; }
+      else { s.verified = !!(s.name && s.city && (s.phone || s.email)); s.stage = "collected"; }
+      a.progress = Math.round(((i + 1) / batch.length) * 100);
+    });
+    logAct(a.name, `Verified ${batch.length} records (${dupes} duplicates skipped)`);
+    return [batch.length, `Verified ${batch.length} records`];
+  },
+  planner(a) {
+    const batch = S.schools.filter((s) => s.stage === "collected").slice(0, 50);
+    if (!batch.length) return null;
+    const c = S.settings, cities = csvList(c.target_cities), districts = csvList(c.target_districts), boards = csvList(c.target_boards);
+    const everywhere = c.target_all_locations === "true", needEmail = c.require_email === "true";
+    const blocked = new Set(S.suppression);
+    let kept = 0;
+    batch.forEach((s) => {
+      const placeOk = everywhere || !(cities.size || districts.size) || cities.has(s.city.toLowerCase()) || districts.has(s.district.toLowerCase());
+      const boardOk = !boards.size || boards.has(s.board.toLowerCase());
+      const emailOk = !!s.email || !needEmail;
+      if (placeOk && boardOk && emailOk && !blocked.has(s.email)) { s.stage = "filtered"; kept++; } else s.stage = "excluded";
+    });
+    logAct(a.name, `Filtered ${batch.length} schools: ${kept} kept, ${batch.length - kept} excluded`);
+    return [batch.length, `Filtered ${batch.length} schools`];
+  },
+  executor(a) {
+    const c = S.settings;
+    if (!c.sender_name.trim() || !c.offer_text.trim()) { a.idle = "Add sender name and offer text in Settings to start drafting"; return null; }
+    const batch = S.schools.filter((s) => s.stage === "filtered").slice(0, 5);
+    if (!batch.length) return null;
+    batch.forEach((s) => {
+      const [subject, body] = draftEmail(s, c);
+      S.emails.push({ id: S.nid.email++, school_id: s.id, to_addr: s.email, subject, body, status: "awaiting_approval", error: "", reply_class: null, created_at: nowIso(), sent_at: null });
+      s.stage = "drafted";
+    });
+    const waiting = S.emails.filter((e) => e.status === "awaiting_approval").length;
+    logAct(a.name, `Drafted ${batch.length} emails for approval`);
+    notify("Emails awaiting approval", `${waiting} drafts are waiting for your review.`);
+    return [batch.length, `Drafted ${batch.length} emails`];
+  },
+  provider(a) {
+    if (Date.now() < a.notBefore) return null;
+    const cap = parseInt(S.settings.daily_send_cap || "500", 10);
+    const sent24 = S.emails.filter((e) => e.status === "sent" && Date.now() - new Date(e.sent_at).getTime() < 864e5).length;
+    const next = S.emails.find((e) => e.status === "approved");
+    if (!next) return null;
+    if (sent24 >= cap) { a.idle = `Daily cap reached (${sent24}/${cap}); resumes automatically`; a.notBefore = Date.now() + 30000; return null; }
+    if (S.suppression.includes(next.to_addr.toLowerCase())) { next.status = "rejected"; next.error = "Address is on the opt-out list"; logAct(a.name, `Skipped ${next.to_addr}: opted out`); return [1, "Skipped an opted-out address"]; }
+    next.status = "sent"; next.sent_at = nowIso();
+    logAct(a.name, `Demo send to ${next.to_addr} (${sent24 + 1}/${cap} today). Nothing was really emailed.`);
+    a.notBefore = Date.now() + 4000;
+    return [1, "Sent 1 email (demo)"];
+  }
+};
+function tickAgent(a) {
+  if (!a.enabled) { a.status = "Idle"; a.task = "Stopped by admin"; a.progress = 0; return; }
+  if (a.paused) { a.status = "Paused"; return; }
+  a.idle = "Waiting for work";
+  let res = null;
+  try { res = STEP[a.key](a); }
+  catch (e) { a.status = "Error"; a.task = String(e.message).slice(0, 140); logAct(a.name, "Error: " + e.message, "error"); return; }
+  if (res) { a.processed += res[0]; S.processed[a.key] = a.processed; a.task = res[1]; a.progress = 100; a.status = "Completed"; a.last = Date.now(); S.tasksDone++; save(); }
+  else { a.status = "Idle"; a.task = a.idle; a.progress = 0; }
+}
+function tick() { Object.values(A).forEach(tickAgent); }
+setInterval(tick, 2000);
+
+/* ---------- stats and snapshot ---------- */
+function stats() {
+  const live = S.schools.filter((s) => s.stage !== "duplicate");
+  const em = (st) => S.emails.filter((e) => e.status === st).length;
+  const rc = (c) => S.emails.filter((e) => e.reply_class === c).length;
+  return {
+    schools_discovered: live.length,
+    schools_filtered: S.schools.filter((s) => s.stage === "filtered" || s.stage === "drafted").length,
+    verified_contacts: live.filter((s) => s.verified).length,
+    with_phone: live.filter((s) => s.phone).length,
+    with_email: live.filter((s) => s.email).length,
+    emails_generated: S.emails.length, emails_awaiting: em("awaiting_approval"), emails_sent: em("sent"), emails_failed: em("failed"),
+    replies: S.emails.filter((e) => e.reply_class).length, positive: rc("positive"), negative: rc("negative"), inquiry: rc("inquiry"),
+    tasks_pending: Object.values(A).filter((a) => a.status === "Working").length + em("approved"),
+    tasks_completed: S.tasksDone
+  };
+}
+function snapshot() {
+  return {
+    type: "snapshot",
+    agents: Object.values(A).map((a) => ({ key: a.key, name: a.name, status: a.status, task: a.task, progress: a.progress, processed: a.processed, last_activity: a.last ? new Date(a.last).toISOString() : null, enabled: a.enabled })),
+    stats: stats(), activity: S.activity.slice(0, 40), unread: S.notifs.filter((n) => !n.read).length
+  };
+}
+
+/* ---------- CSV ---------- */
+function parseCSV(t) {
+  t = t.replace(/^﻿/, "");
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cur); cur = ""; if (row.some((x) => x !== "")) rows.push(row); row = []; }
+    else cur += c;
+  }
+  row.push(cur); if (row.some((x) => x !== "")) rows.push(row);
+  return rows;
+}
+
+/* ---------- router ---------- */
+function httpError(status, msg) { const e = new Error(msg); e.status = status; return e; }
+const publicEmail = (e) => ({ id: e.id, school: (S.schools.find((s) => s.id === e.school_id) || {}).name || "", to: e.to_addr, subject: e.subject, body: e.body, status: e.status, error: e.error, reply_class: e.reply_class, created_at: e.created_at, sent_at: e.sent_at });
+
+async function handle(full, opts) {
+  const [path, qs] = full.split("?"); const q = new URLSearchParams(qs || "");
+  const method = (opts.method || (opts.json !== undefined || opts.body ? "POST" : "GET")).toUpperCase();
+  const body = opts.json; let m;
+  if (path === "/auth/login") {
+    const id = String(body.username || "").trim().toLowerCase();
+    if ((id !== S.user.username && id !== S.user.email) || body.password !== S.user.password) throw httpError(401, "Invalid username or password");
+    setSession(true, body.remember); return { username: S.user.username, role: "MASTER_ADMIN" };
+  }
+  if (path === "/auth/forgot") return { message: "If that account exists, a reset code has been issued. Demo code: 123456" };
+  if (path === "/auth/reset") {
+    if (String(body.token).trim() !== "123456") throw httpError(400, "Invalid or expired code. In this demo the code is 123456.");
+    if (String(body.password).length < 10) throw httpError(400, "Password must be at least 10 characters.");
+    S.user.password = body.password; save(); return { ok: true };
+  }
+  if (!hasSession()) throw httpError(401, "Not authenticated");
+  if (path === "/auth/me") return { username: S.user.username, email: S.user.email, role: "MASTER_ADMIN" };
+  if (path === "/auth/logout") { setSession(false); return { ok: true }; }
+  if (path === "/dashboard") return snapshot();
+  if ((m = path.match(/^\/agents\/(\w+)\/(\w+)$/))) {
+    const a = A[m[1]]; if (!a || !["pause", "resume", "stop", "restart"].includes(m[2])) throw httpError(404, "Unknown agent or action");
+    if (m[2] === "pause") { a.paused = true; a.status = "Paused"; }
+    if (m[2] === "resume") { a.paused = false; a.enabled = true; }
+    if (m[2] === "stop") { a.enabled = false; a.status = "Idle"; a.task = "Stopped by admin"; a.progress = 0; }
+    if (m[2] === "restart") { a.processed = 0; S.processed[a.key] = 0; a.enabled = true; a.paused = false; a.status = "Idle"; a.task = "Restarted"; a.progress = 0; }
+    logAct(a.name, "Admin pressed " + m[2]); return { ok: true };
+  }
+  if (path === "/notifications") return S.notifs.slice(0, 50);
+  if (path === "/notifications/read") { S.notifs.forEach((n) => { n.read = true; }); save(); return { ok: true }; }
+  if (path === "/settings" && method === "GET") return { ...S.settings, _gmail_configured: false, _claude_configured: false };
+  if (path === "/settings" && method === "PUT") {
+    if (body.daily_send_cap != null && !/^\d+$/.test(String(body.daily_send_cap))) throw httpError(400, "Daily cap must be a number.");
+    Object.keys(S.settings).forEach((k) => { if (k in body) S.settings[k] = String(body[k]); });
+    save(); return { ...S.settings };
+  }
+  if (path === "/schools/import") {
+    const file = opts.body.get("file"); const rows = parseCSV(await file.text());
+    if (!rows.length) throw httpError(400, "The CSV file is empty.");
+    const head = rows[0].map((x) => x.trim().toLowerCase().replace(/ /g, "_")); let added = 0;
+    rows.slice(1).forEach((r) => {
+      const rec = {}; head.forEach((k, i) => { rec[k] = (r[i] || "").trim(); });
+      if (!rec.name) return;
+      const sc = { id: S.nid.school++, stage: "imported", verified: false }; FIELDS.forEach((f) => { sc[f] = rec[f] || ""; });
+      S.schools.push(sc); added++;
+    });
+    logAct("Pre-Planner", `Admin imported ${added} schools from ${file.name}`); return { added };
+  }
+  if (path === "/schools") {
+    const limit = Math.min(Math.max(parseInt(q.get("limit") || "50", 10), 1), 200), offset = parseInt(q.get("offset") || "0", 10);
+    const text = (q.get("q") || "").toLowerCase(), stage = q.get("stage") || "";
+    return S.schools.filter((s) => (!text || [s.name, s.city, s.email].some((v) => (v || "").toLowerCase().includes(text))) && (!stage || s.stage === stage))
+      .sort((a, b) => b.id - a.id).slice(offset, offset + limit);
+  }
+  if (path === "/emails" && method === "GET") {
+    const st = q.get("status") || "awaiting_approval", limit = Math.min(Math.max(parseInt(q.get("limit") || "50", 10), 1), 200), offset = parseInt(q.get("offset") || "0", 10);
+    return S.emails.filter((e) => st === "all" || e.status === st).slice(offset, offset + limit).map(publicEmail);
+  }
+  if (path === "/emails/approve") {
+    let n = 0; S.emails.forEach((e) => { if (body.ids.includes(e.id) && e.status === "awaiting_approval") { e.status = "approved"; n++; } });
+    logAct("Provider", `Admin approved ${n} emails for sending`); return { approved: n };
+  }
+  if (path === "/emails/reject") {
+    let n = 0; S.emails.forEach((e) => { if (body.ids.includes(e.id) && ["awaiting_approval", "approved"].includes(e.status)) { e.status = "rejected"; n++; } });
+    save(); return { rejected: n };
+  }
+  if ((m = path.match(/^\/emails\/(\d+)$/)) && method === "PUT") {
+    const e = S.emails.find((x) => x.id === +m[1]); if (!e || e.status !== "awaiting_approval") throw httpError(400, "Only emails awaiting approval can be edited.");
+    if (body.subject != null) e.subject = body.subject; if (body.body != null) e.body = body.body; save(); return publicEmail(e);
+  }
+  throw httpError(404, "Not found");
+}
+
+/* =====================================================================
+   FRONTEND
+   ===================================================================== */
+let timer = null;
+function api(path, opts = {}) {
+  return new Promise((resolve, reject) => {
+    setTimeout(async () => {
+      try { resolve(await handle(path, opts)); }
+      catch (e) { if (e.status === 401 && !path.startsWith("/auth/")) showLogin(); reject(e); }
+    }, 40);
+  });
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3200);
+}
+function askConfirm(title, text, yes) {
+  return new Promise((resolve) => {
+    $("#dlg-t").textContent = title; $("#dlg-p").textContent = text; $("#dlg-yes").textContent = yes || "OK";
+    $("#dlg").classList.remove("hidden"); $("#dlg-yes").focus();
+    const done = (v) => { $("#dlg").classList.add("hidden"); $("#dlg-yes").onclick = $("#dlg-no").onclick = null; document.removeEventListener("keydown", onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") done(false); };
+    document.addEventListener("keydown", onKey);
+    $("#dlg-yes").onclick = () => done(true); $("#dlg-no").onclick = () => done(false);
+  });
+}
+
+/* ---------- theme ---------- */
+function effectiveTheme() {
+  const t = document.documentElement.dataset.theme; if (t) return t;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+try { const saved = localStorage.getItem("fdm-theme"); if (saved) document.documentElement.dataset.theme = saved; } catch (e) { /* ignore */ }
+$("#theme").onclick = () => {
+  const next = effectiveTheme() === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("fdm-theme", next); } catch (e) { /* ignore */ }
+};
+
+/* ---------- auth ---------- */
+function showLogin() {
+  clearInterval(timer); timer = null;
+  $("#app-view").classList.add("hidden"); $("#login-view").classList.remove("hidden");
+  $("#login-form").classList.remove("hidden"); $("#reset-form").classList.add("hidden");
+}
+function showApp() {
+  $("#login-view").classList.add("hidden"); $("#app-view").classList.remove("hidden");
+  $("#live").classList.add("on"); loadNotifications(); route("dashboard"); render(snapshot());
+  clearInterval(timer); timer = setInterval(() => { render(snapshot()); if (!$("#notif").classList.contains("hidden")) loadNotifications(); }, 2000);
+}
+$("#l-toggle").onclick = () => {
+  const p = $("#l-pass"); const show = p.type === "password";
+  p.type = show ? "text" : "password"; $("#l-toggle").textContent = show ? "Hide" : "Show";
+  $("#l-toggle").setAttribute("aria-label", show ? "Hide password" : "Show password");
+};
+$("#login-form").onsubmit = async (e) => {
+  e.preventDefault(); $("#l-error").textContent = ""; $("#l-submit").disabled = true;
+  try { await api("/auth/login", { json: { username: $("#l-user").value, password: $("#l-pass").value, remember: $("#l-remember").checked } }); showApp(); }
+  catch (err) { $("#l-error").textContent = err.message; }
+  $("#l-submit").disabled = false;
+};
+$("#logout").onclick = async () => { await api("/auth/logout", { method: "POST" }).catch(() => {}); showLogin(); };
+$("#l-forgot").onclick = () => { $("#login-form").classList.add("hidden"); $("#reset-form").classList.remove("hidden"); };
+$("#r-back").onclick = () => { $("#reset-form").classList.add("hidden"); $("#login-form").classList.remove("hidden"); };
+$("#r-send").onclick = async () => {
+  try {
+    const r = await api("/auth/forgot", { json: { identifier: $("#r-ident").value } });
+    $("#r-msg").textContent = r.message; $("#r-step1").classList.add("hidden"); $("#r-step2").classList.remove("hidden");
+  } catch (err) { $("#r-msg").textContent = err.message; }
+};
+$("#r-save").onclick = async () => {
+  try { await api("/auth/reset", { json: { token: $("#r-code").value.trim(), password: $("#r-new").value } }); toast("Password updated. Please sign in."); $("#l-pass").value = ""; $("#r-back").click(); }
+  catch (err) { $("#r-msg").textContent = err.message; }
+};
+
+/* ---------- navigation ---------- */
+function route(view) {
+  $$("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  $$(".view").forEach((v) => v.classList.toggle("hidden", v.id !== "view-" + view));
+  if (view === "approvals") loadEmails(true);
+  if (view === "schools") loadSchools();
+  if (view === "settings") loadSettings();
+}
+$("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) route(b.dataset.view); };
+
+/* ---------- dashboard ---------- */
+const STAT_LABELS = [
+  ["schools_discovered", "Schools discovered"], ["schools_filtered", "Schools filtered"],
+  ["verified_contacts", "Verified contacts"], ["with_phone", "With phone number"],
+  ["with_email", "With email address"], ["emails_generated", "Emails generated"],
+  ["emails_awaiting", "Awaiting approval"], ["emails_sent", "Emails sent"],
+  ["emails_failed", "Delivery failures"], ["replies", "Replies received"],
+  ["positive", "Positive"], ["negative", "Negative"], ["inquiry", "Confused / inquiry"],
+  ["tasks_pending", "Pending tasks"], ["tasks_completed", "Completed tasks"]
+];
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "never";
+
+function render(d) {
+  const st = $("#stats");
+  if (!st.children.length) STAT_LABELS.forEach(([k, label]) => st.append(h("div", { class: "glass stat", "data-k": k }, h("b", {}, "0"), h("span", {}, label))));
+  STAT_LABELS.forEach(([k]) => { $(`[data-k="${k}"] b`, st).textContent = (d.stats[k] ?? 0).toLocaleString(); });
+  const grid = $("#agents");
+  d.agents.forEach((a) => {
+    let card = $(`[data-agent="${a.key}"]`, grid);
+    if (!card) {
+      const ctl = (act, label, cls) => h("button", { type: "button", class: "btn " + (cls || ""), onclick: () => control(a.key, act) }, label);
+      card = h("article", { class: "glass agent", "data-agent": a.key },
+        h("h3", {}, h("span", { class: "nm" }), h("span", { class: "st" })),
+        h("div", { class: "task" }), h("div", { class: "bar" }, h("i")),
+        h("div", { class: "meta" }, h("span", { class: "proc" }), h("span", { class: "last" })),
+        h("div", { class: "ctrls" }, ctl("pause", "Pause"), ctl("resume", "Resume"), ctl("restart", "Restart"), ctl("stop", "Stop", "danger")),
+        h("div", { class: "mini-log" }));
+      grid.append(card);
+    }
+    $(".nm", card).textContent = a.name;
+    const s = $(".st", card); s.className = "st " + a.status; s.replaceChildren(h("i"), a.status);
+    $(".task", card).textContent = a.task; $(".bar i", card).style.width = a.progress + "%";
+    $(".proc", card).textContent = `${a.processed.toLocaleString()} processed`;
+    $(".last", card).textContent = "Last: " + fmtTime(a.last_activity);
+    $(".mini-log", card).replaceChildren(...d.activity.filter((x) => x.agent === a.name).slice(0, 3).map((x) => h("div", {}, `${fmtTime(x.at)}  ${x.message}`)));
+  });
+  $("#feed").replaceChildren(...(d.activity.length ? d.activity.map((x) =>
+    h("div", { class: "f-item " + x.level }, h("time", {}, fmtTime(x.at)), h("b", {}, x.agent), h("span", {}, x.message)))
+    : [h("div", { class: "empty" }, "No activity yet. The agents start in a moment.")]));
+  const n = d.stats.emails_awaiting;
+  $("#nav-count").textContent = n; $("#nav-count").classList.toggle("hidden", !n);
+  const bc = $("#bell-count"); bc.textContent = d.unread; bc.classList.toggle("hidden", !d.unread);
+}
+async function control(key, action) { try { await api(`/agents/${key}/${action}`, { method: "POST" }); render(snapshot()); toast(`${action} sent`); } catch (e) { toast(e.message); } }
+
+/* ---------- notifications ---------- */
+async function loadNotifications() {
+  const rows = await api("/notifications").catch(() => []);
+  $("#notif-list").replaceChildren(...(rows.length ? rows.map((n) =>
+    h("div", { class: `n-item ${n.read ? "" : "unread"} ${n.level}` }, h("b", {}, n.title), h("div", {}, n.body), h("small", {}, new Date(n.at).toLocaleString())))
+    : [h("div", { class: "empty" }, "Nothing yet")]));
+}
+$("#bell").onclick = () => { $("#notif").classList.toggle("hidden"); loadNotifications(); };
+$("#notif-read").onclick = async () => { await api("/notifications/read", { method: "POST" }); loadNotifications(); render(snapshot()); };
+
+/* ---------- approvals ---------- */
+let emailOffset = 0; const PAGE = 25;
+async function loadEmails(reset) {
+  if (reset) { emailOffset = 0; $("#email-list").replaceChildren(); }
+  const rows = await api(`/emails?status=awaiting_approval&limit=${PAGE}&offset=${emailOffset}`);
+  emailOffset += rows.length;
+  const list = $("#email-list");
+  $$(".empty-card", list).forEach((x) => x.remove());
+  rows.forEach((m) => list.append(mailCard(m)));
+  if (!list.children.length) list.append(h("div", { class: "glass empty empty-card" }, "No emails are waiting for approval yet. The Executor drafts them as the schools are filtered."));
+  $("#more-emails").classList.toggle("hidden", rows.length < PAGE);
+  api("/settings").then((s) => { $("#cap-note").textContent = s.daily_send_cap + " per 24h"; });
+}
+function mailCard(m) {
+  const box = h("input", { type: "checkbox", "data-id": m.id, "aria-label": "Select email" });
+  const pre = h("pre", {}, m.body); const subj = h("b", {}, m.subject);
+  const card = h("article", { class: "glass mail", "data-id": m.id },
+    h("header", {}, box, h("div", { style: "flex:1;min-width:0" }, subj, h("div", { class: "muted", style: "overflow-wrap:anywhere" }, `${m.school} - ${m.to}`))),
+    pre,
+    h("div", { class: "acts" },
+      h("button", { type: "button", class: "link", onclick: () => card.classList.toggle("open") }, "Read full email"),
+      h("button", { type: "button", class: "link", onclick: () => editMail(m, card, subj, pre) }, "Edit"),
+      h("button", { type: "button", class: "link", onclick: () => decide("approve", [m.id]) }, "Approve"),
+      h("button", { type: "button", class: "link", onclick: () => decide("reject", [m.id]) }, "Reject")));
+  return card;
+}
+function editMail(m, card, subjEl, preEl) {
+  if ($(".editor", card)) return;
+  const s = h("input", { value: subjEl.textContent, "aria-label": "Subject" }); const b = h("textarea", { "aria-label": "Email body" }, preEl.textContent);
+  const editor = h("div", { class: "stack editor", style: "margin:0" }, s, b, h("div", { class: "row gap" },
+    h("button", { type: "button", class: "btn primary", onclick: async () => {
+      try { await api(`/emails/${m.id}`, { method: "PUT", json: { subject: s.value, body: b.value } }); subjEl.textContent = s.value; preEl.textContent = b.value; editor.remove(); toast("Saved"); }
+      catch (e) { toast(e.message); } } }, "Save"),
+    h("button", { type: "button", class: "btn ghost", onclick: () => editor.remove() }, "Cancel")));
+  card.append(editor);
+}
+const selectedIds = () => $$("#email-list input[type=checkbox]:checked").map((c) => +c.dataset.id);
+async function decide(kind, ids) {
+  if (!ids.length) return toast("Select at least one email");
+  if (kind === "approve") {
+    const ok = await askConfirm(`Approve ${ids.length} email${ids.length > 1 ? "s" : ""}?`, "In this demo they are only marked as sent. The real version sends them from your Gmail account at the configured pace.", "Approve");
+    if (!ok) return;
+  }
+  try {
+    const r = await api(`/emails/${kind}`, { json: { ids } });
+    toast(kind === "approve" ? `${r.approved} approved` : `${r.rejected} rejected`); loadEmails(true); render(snapshot());
+  } catch (e) { toast(e.message); }
+}
+$("#app-sel").onclick = () => decide("approve", selectedIds());
+$("#rej-sel").onclick = () => decide("reject", selectedIds());
+$("#sel-all").onclick = () => $$("#email-list input[type=checkbox]").forEach((c) => { c.checked = true; });
+$("#more-emails").onclick = () => loadEmails(false);
+
+/* ---------- schools ---------- */
+let schoolTimer;
+async function loadSchools() {
+  const q = encodeURIComponent($("#s-q").value), stage = encodeURIComponent($("#s-stage").value);
+  const rows = await api(`/schools?q=${q}&stage=${stage}&limit=100`);
+  $("#s-table tbody").replaceChildren(...(rows.length ? rows.map((s) =>
+    h("tr", {}, h("td", {}, s.name), h("td", {}, s.board), h("td", {}, s.city), h("td", {}, s.email), h("td", {}, s.phone), h("td", {}, s.stage)))
+    : [h("tr", {}, h("td", { colspan: 6, class: "empty" }, "No schools match. Import a CSV to add more."))]));
+}
+$("#s-q").oninput = () => { clearTimeout(schoolTimer); schoolTimer = setTimeout(loadSchools, 300); };
+$("#s-stage").onchange = loadSchools;
+$("#csv").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append("file", f);
+  try { const r = await api("/schools/import", { method: "POST", body: fd }); toast(`${r.added} schools imported`); loadSchools(); }
+  catch (err) { toast(err.message); }
+  e.target.value = "";
+};
+
+/* ---------- settings ---------- */
+async function loadSettings() {
+  const s = await api("/settings"); const f = $("#settings-form");
+  [...f.elements].forEach((el) => {
+    if (!el.name || !(el.name in s)) return;
+    if (el.type === "checkbox") el.checked = s[el.name] === "true"; else el.value = s[el.name];
+  });
+}
+$("#settings-form").onsubmit = async (e) => {
+  e.preventDefault(); const out = {};
+  [...e.target.elements].forEach((el) => { if (el.name) out[el.name] = el.type === "checkbox" ? String(el.checked) : el.value; });
+  try { await api("/settings", { method: "PUT", json: out }); $("#settings-msg").textContent = "Saved"; toast("Settings saved"); }
+  catch (err) { $("#settings-msg").textContent = err.message; }
+};
+$("#reset-demo").onclick = async () => {
+  const ok = await askConfirm("Reset the demo?", "This brings back the 18 sample schools and clears all drafts and activity.", "Reset");
+  if (!ok) return;
+  S = seed(); Object.values(A).forEach((a) => { a.processed = 0; a.status = "Idle"; a.task = "Waiting for work"; a.progress = 0; a.last = null; a.enabled = true; a.paused = false; a.notBefore = 0; });
+  notify("Demo reset", "Sample schools are back. The agents will start again."); save();
+  loadSettings(); render(snapshot()); toast("Demo reset");
+};
+
+/* ---------- boot ---------- */
+api("/auth/me").then(showApp).catch(showLogin);
+</script>
+
+</body>
+</html>
